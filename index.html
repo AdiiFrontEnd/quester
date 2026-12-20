@@ -1,0 +1,1004 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Quester</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Quester adalah papan quest harian ala game. Kamu menulis tugas sebagai quest, menyelesaikannya satu per satu untuk mendapat EXP, naik level, dan membuka reward saat target hari itu tercapai. Tampilannya gelap dengan aksen biru neon dan kartu besar bergaya poster desain grafis. Mirip aplikasi to-do list yang dibuat seperti game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout concept: satu bingkai gelap berisi judul poster + scribble biru, lalu satu panel gradien biru
+   berisi tiga kartu (quest aktif, target, reward), papan quest di bawahnya. */
+:root{
+  color-scheme:dark;
+  --bg:#04060a; --frame:#090c12; --card:#0d1118; --tile:#0e131b; --line:rgba(160,185,255,.13);
+  --fg:#f5f7fc; --muted:#8c97ad; --blue:#2a6bff; --blue-hi:#5b94ff; --blue-deep:#0f3fd0;
+  --ice:#c9e8ff; --paper:#f4f8ff; --ink:#06080c;
+  --glow:0 0 0 1px rgba(91,148,255,.55),0 0 26px rgba(42,107,255,.55);
+  --f-display:'Archivo','Arial Black',Arial,sans-serif;
+  --f-body:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --r-xl:30px; --r-lg:22px; --r-md:16px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--fg);
+  font:400 15px/1.5 var(--f-body);-webkit-font-smoothing:antialiased;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:20px 48px;
+}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+ul{margin:0;padding:0;list-style:none}
+.muted{color:var(--muted)}
+.shell{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.disp{font-family:var(--f-display);font-stretch:122%;font-weight:800;text-transform:uppercase;letter-spacing:-.005em}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.card--light :focus-visible,.panel .card--light :focus-visible{outline-color:var(--blue)}
+body.loading .shell{opacity:.55;pointer-events:none}
+.loading-chip{display:none;position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:20;background:#111826;border:1px solid var(--line);padding:6px 14px;border-radius:999px;font-size:13px}
+body.loading .loading-chip{display:block}
+
+/* ---------- bingkai atas ---------- */
+.frame{
+  position:relative;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-xl);
+  background:radial-gradient(640px 320px at 12% -4%,rgba(42,107,255,.2),transparent 70%),var(--frame);
+  padding:clamp(18px,3vw,30px);
+}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.avatar{
+  flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(145deg,#6aa2ff,#1a52f0);box-shadow:0 0 0 2px var(--frame),0 0 0 3px rgba(91,148,255,.6);
+  font-family:var(--f-display);font-stretch:125%;font-weight:900;font-size:20px;color:#fff;
+}
+.brand b{display:block;font-family:var(--f-display);font-stretch:112%;font-weight:700;font-size:16px;line-height:1.1}
+.brand span{display:block;font-size:12.5px;color:var(--muted)}
+.pill{
+  display:inline-flex;align-items:center;gap:8px;flex:none;border-radius:999px;border:0;color:#fff;
+  padding:11px 18px;font-family:var(--f-display);font-stretch:112%;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+  background:linear-gradient(180deg,#3a82ff,#1750f0);box-shadow:var(--glow);
+}
+.pill svg{width:16px;height:16px}
+
+.hero{position:relative;text-align:center;padding-block:clamp(34px,6vw,64px) 8px}
+.title-wrap{position:relative;display:inline-block;isolation:isolate}
+.hero h1{font-size:clamp(40px,10.4vw,112px);line-height:.9;text-wrap:balance}
+.hero h1 span{display:block}
+.hero-pill{
+  display:inline-block;margin-top:clamp(14px,2vw,22px);padding:10px 22px;border-radius:999px;
+  background:linear-gradient(90deg,#4a86ff,#b9d9ff);color:var(--ink);
+  font-family:var(--f-display);font-stretch:108%;font-weight:600;font-size:clamp(12px,1.6vw,16px);text-transform:uppercase;letter-spacing:.03em;
+  box-shadow:0 10px 30px rgba(42,107,255,.35);
+}
+.scr{position:absolute;color:var(--blue-hi);pointer-events:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.scr path{stroke-width:5;stroke-dasharray:1;stroke-dashoffset:0;animation:draw 1.1s ease both}
+.scr-arrow{width:clamp(70px,11vw,150px);left:calc(-1*clamp(60px,12vw,170px));top:6%}
+.scr-cube{width:clamp(44px,7vw,90px);right:calc(-1*clamp(54px,9vw,120px));top:-2%}
+.scr-wave{width:42%;left:6%;bottom:-14px;z-index:-1}
+.scr-wave path{stroke-width:4}
+.scr-smile{width:clamp(56px,9vw,120px);right:calc(-1*clamp(64px,11vw,160px));bottom:-8%;transform-origin:50% 60%}
+.scr-smile path{stroke-width:5.5}
+.scr-smile.happy{color:#fff;animation:wiggle 1.2s ease 1}
+.scr-smile.happy .mouth{stroke-width:8}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes wiggle{0%,100%{transform:rotate(0)}20%{transform:rotate(-12deg) scale(1.1)}45%{transform:rotate(10deg) scale(1.1)}70%{transform:rotate(-5deg)}}
+.hint{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:clamp(26px,4vw,40px)}
+.hint p{max-width:34ch;text-align:left;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.circle-link{
+  display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:0;
+  font-family:var(--f-display);font-stretch:112%;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+}
+.circle-link i,.circle-link svg{flex:none}
+.circle-link .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--blue);transition:transform .2s,box-shadow .2s}
+.circle-link:hover .dot{transform:translateY(2px);box-shadow:var(--glow)}
+.circle-link svg{width:16px;height:16px}
+
+/* ---------- panel biru ---------- */
+.panel{
+  --pad:clamp(14px,2.4vw,26px);
+  position:relative;overflow:hidden;border-radius:var(--r-xl);padding:var(--pad);
+  background:linear-gradient(118deg,#0c42ec 0%,#2a74ff 36%,#78b0ff 68%,#e6f2ff 100%);
+}
+.panel::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.32;mix-blend-mode:soft-light;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.panel>*{position:relative}
+.panel-top{display:flex;justify-content:center;padding-bottom:var(--pad);border-bottom:1px solid rgba(255,255,255,.35)}
+.datepill{
+  background:rgba(4,6,10,.62);backdrop-filter:blur(6px);color:#fff;border-radius:999px;padding:8px 16px;
+  font-family:var(--f-display);font-stretch:112%;font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;text-align:center;
+}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:var(--pad)}
+.card{border-radius:var(--r-lg);padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card--dark{background:#05070b;color:#fff}
+.card--light{background:var(--paper);color:var(--ink)}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ct{font-size:clamp(20px,2.1vw,26px);line-height:.98}
+.round{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#131a26;color:var(--blue-hi)}
+.card--light .round{background:#dbe8ff;color:var(--blue)}
+.round svg{width:18px;height:18px}
+.tile{flex:1;border-radius:var(--r-md);padding:16px;display:flex;flex-direction:column;gap:14px;justify-content:space-between;min-height:210px}
+.card--dark .tile{background:var(--tile);border:1px solid var(--line)}
+.card--light .tile{background:#e1ecff}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--blue-hi);margin-bottom:6px}
+.eyebrow svg{width:13px;height:13px}
+.eyebrow--hot{color:#fff}
+.focus-title{font-size:clamp(18px,1.9vw,22px);line-height:1.22;font-weight:700;text-wrap:balance;overflow-wrap:anywhere}
+.focus-foot{display:flex;flex-direction:column;gap:12px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px}
+.flash{animation:flash .9s ease}
+@keyframes flash{0%{opacity:.2;transform:translateY(8px)}100%{opacity:1;transform:none}}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid transparent;
+  font-weight:600;font-size:14px;line-height:1;white-space:nowrap;transition:transform .15s,box-shadow .2s,background .2s,border-color .2s;
+}
+.btn svg{width:17px;height:17px;flex:none}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(1px) scale(.985)}
+.btn--primary{background:linear-gradient(180deg,#3a82ff,#1750f0);color:#fff;box-shadow:var(--glow)}
+.btn--primary:hover{box-shadow:0 0 0 1px rgba(150,190,255,.9),0 0 34px rgba(42,107,255,.75)}
+.btn--ghost{background:transparent;border-color:rgba(255,255,255,.2);color:#fff}
+.btn--ghost:hover{background:rgba(255,255,255,.08)}
+.btn--sm{min-height:38px;padding:0 14px;font-size:13px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+
+/* kartu target */
+.ring{position:relative;width:min(100%,170px);aspect-ratio:1;margin:0 auto}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:11}
+.ring-bg{stroke:#c3d8ff}
+.ring-fg{stroke:var(--blue);stroke-linecap:round;stroke-dasharray:326.73;stroke-dashoffset:326.73;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1),opacity .3s}
+.ring-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.ring-num b{font-family:var(--f-display);font-stretch:118%;font-weight:800;font-size:clamp(34px,4vw,44px);line-height:1}
+.ring-num span{font-size:12px;font-weight:600;color:#3d4b66;margin-top:2px}
+.t-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.t-note{font-weight:700;font-size:14px}
+.stepper{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:999px;padding:4px}
+.stepper button{width:36px;height:36px;border-radius:50%;border:0;background:#e1ecff;color:var(--ink);display:grid;place-items:center;transition:background .15s,transform .15s}
+.stepper button:hover{background:#cfe0ff}
+.stepper button:active{transform:scale(.92)}
+.stepper svg{width:16px;height:16px}
+.stepper output{min-width:46px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.card--light.met .ring-fg{stroke:#0b3fd6}
+
+/* kartu reward */
+.rw-list{display:flex;flex-direction:column;gap:8px}
+.rw-btn{
+  display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:44px;padding:8px 14px;border-radius:14px;border:1px solid var(--line);
+  background:#151c29;font-weight:600;font-size:14px;line-height:1.25;transition:background .15s,transform .15s,border-color .15s;
+}
+.rw-btn svg{width:16px;height:16px;flex:none;color:var(--blue-hi)}
+.rw-btn:hover{background:var(--blue);border-color:transparent;transform:translateY(-1px)}
+.rw-btn:hover svg{color:#fff}
+.rw-peek{display:flex;flex-direction:column;gap:6px}
+.rw-peek li{display:flex;align-items:center;gap:10px;font-size:14px;color:#9aa6bd}
+.rw-peek svg{width:14px;height:14px;flex:none}
+.rw-more{font-size:12.5px;color:var(--muted)}
+
+/* bar level */
+.levelbar{
+  margin-top:14px;display:flex;align-items:center;gap:16px;padding:12px 16px;border-radius:18px;
+  background:rgba(4,6,10,.84);color:#fff;
+}
+.lv-badge{display:flex;align-items:center;gap:10px;flex:none}
+.lv-num{
+  display:grid;place-items:center;min-width:42px;height:42px;padding:0 8px;border-radius:12px;background:var(--blue);
+  font-family:var(--f-display);font-stretch:118%;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;
+}
+.lv-badge small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.lv-badge b{display:block;font-family:var(--f-display);font-stretch:112%;font-weight:700;font-size:15px;text-transform:uppercase;line-height:1.1}
+.track{flex:1;min-width:0;height:12px;border-radius:999px;background:#1a2231;overflow:hidden}
+.track i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#1f5cff,#8bbcff);box-shadow:0 0 16px rgba(91,148,255,.7);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.lv-txt{flex:none;font-size:13px;color:#c9d3e6;font-variant-numeric:tabular-nums;text-align:right}
+.lv-txt b{color:#fff}
+.crop{
+  margin:calc(var(--pad)*.9) calc(var(--pad)*-1) calc(var(--pad)*-1);height:clamp(56px,10.5vw,124px);overflow:hidden;text-align:center;
+  user-select:none;pointer-events:none;
+}
+.crop span{
+  display:block;font-size:clamp(70px,16vw,200px);line-height:1;white-space:nowrap;font-weight:900;
+  background:linear-gradient(180deg,#f0f9ff,#b4dbff);-webkit-background-clip:text;background-clip:text;color:transparent;
+}
+
+/* ---------- papan quest ---------- */
+.board{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:var(--r-xl);padding:clamp(16px,2.4vw,24px);min-width:0}
+.box h2{font-size:clamp(18px,2vw,23px);line-height:1}
+.box-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.count{font-family:var(--f-body);font-stretch:100%;font-weight:600;font-size:12px;letter-spacing:0;color:var(--muted);text-transform:none;margin-left:8px}
+.field{
+  width:100%;min-height:50px;padding:0 18px;border-radius:16px;border:1px solid var(--line);background:#080b11;color:var(--fg);font-size:16px;
+  transition:border-color .15s,box-shadow .15s;
+}
+.field::placeholder{color:#5d6980}
+.field:focus{outline:none;border-color:var(--blue-hi);box-shadow:0 0 0 3px rgba(42,107,255,.3)}
+.field-err{min-height:20px;margin-top:6px;font-size:13px;color:#ff9db0}
+.diffs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 14px;border:0;padding:0}
+.diffs legend{padding:0;margin-bottom:8px;font-size:12.5px;color:var(--muted)}
+.diff{position:relative;display:block}
+.diff input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.diff-box{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:#080b11;transition:border-color .15s,background .15s,transform .15s}
+.diff-box b{font-size:14px}
+.diff-box em{font-style:normal;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.diff:hover .diff-box{transform:translateY(-1px);border-color:rgba(91,148,255,.5)}
+.diff input:checked+.diff-box{background:rgba(42,107,255,.2);border-color:var(--blue-hi)}
+.diff input:checked+.diff-box em{color:#bcd5ff}
+.diff input:focus-visible+.diff-box{outline:2px solid #fff;outline-offset:2px}
+.add-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seg-l{font-size:12.5px;color:var(--muted);margin-right:2px}
+.seg button{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:13px;font-weight:600;color:#c4cee1;transition:background .15s,border-color .15s,color .15s}
+.seg button:hover{border-color:rgba(91,148,255,.6)}
+.seg button[aria-pressed="true"]{background:var(--blue);border-color:transparent;color:#fff}
+.note-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.linkbtn{background:none;border:0;padding:4px 2px;color:var(--blue-hi);font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.linkbtn:hover{color:#fff}
+
+.qlist{display:flex;flex-direction:column;gap:10px}
+.q{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border-radius:18px;
+  background:#0a0e15;border:1px solid var(--line);transition:border-color .2s,box-shadow .2s,transform .2s;
+}
+.q:hover{transform:translateY(-1px);border-color:rgba(91,148,255,.4)}
+.q.is-active{border-color:var(--blue-hi);box-shadow:0 0 0 1px rgba(91,148,255,.35),0 0 28px rgba(42,107,255,.25)}
+.check{
+  width:42px;height:42px;border-radius:50%;border:2px solid #34425c;background:transparent;display:grid;place-items:center;color:transparent;
+  transition:background .2s,border-color .2s,color .2s,transform .15s;
+}
+.check svg{width:20px;height:20px;stroke-width:3}
+.check:hover{border-color:var(--blue-hi);color:var(--blue-hi)}
+.check:active{transform:scale(.9)}
+.is-done .check{background:var(--blue);border-color:var(--blue);color:#fff}
+.q-title{font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.is-done .q-title{color:var(--muted);text-decoration:line-through;text-decoration-color:rgba(140,151,173,.6)}
+.q-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.q-acts{display:flex;gap:2px}
+.ib{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--muted);display:grid;place-items:center;transition:background .15s,color .15s,transform .15s}
+.ib svg{width:18px;height:18px}
+.ib:hover{background:rgba(255,255,255,.08);color:#fff}
+.ib:active{transform:scale(.9)}
+.ib[disabled]{opacity:.3;pointer-events:none}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.5;border:1px solid transparent;font-variant-numeric:tabular-nums}
+.chip--easy{border-color:rgba(190,205,235,.3);color:#c4cee1}
+.chip--mid{background:rgba(42,107,255,.2);color:#b2cdff}
+.chip--hard{background:var(--blue);color:#fff}
+.chip--boss{background:var(--paper);color:var(--ink)}
+.chip--ex{border:1px dashed rgba(190,205,235,.4);color:var(--muted)}
+.chip--now{background:rgba(255,255,255,.09);color:#fff}
+.chip--now::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--blue-hi);box-shadow:0 0 8px var(--blue-hi)}
+.empty{padding:18px;border:1px dashed rgba(160,185,255,.25);border-radius:18px;color:var(--muted);text-align:center;font-size:14px}
+.done-block{margin-top:22px}
+.done-block h3{font-size:14px;margin-bottom:12px;letter-spacing:.02em}
+
+/* grafik 7 hari */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end}
+.wk{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.wk-n{font-size:12px;font-weight:600;color:#c4cee1;font-variant-numeric:tabular-nums}
+.wk-bar{position:relative;width:100%;max-width:38px;height:120px;border-radius:12px;background:#0a0e15;border:1px solid var(--line);overflow:hidden}
+.wk-fill{position:absolute;left:0;right:0;bottom:0;background:#34476d;border-radius:0 0 11px 11px;transition:height .8s cubic-bezier(.2,.8,.2,1)}
+.is-met .wk-fill{background:linear-gradient(180deg,#8bbcff,#1f5cff)}
+.wk-goal{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed rgba(255,255,255,.55)}
+.wk-d{font-size:12px;color:var(--muted)}
+.is-today .wk-d{color:#fff;font-weight:700}
+.is-today .wk-bar{border-color:var(--blue-hi)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:0;border-top:1.5px dashed rgba(255,255,255,.6);vertical-align:middle;margin-right:6px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.stat{padding:12px 14px;border-radius:14px;background:#0a0e15;border:1px solid var(--line)}
+.stat b{display:block;font-family:var(--f-display);font-stretch:118%;font-weight:800;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;color:var(--muted)}
+
+/* daftar reward */
+.rw-edit{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.rw-edit li{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 6px 6px 14px;border-radius:14px;background:#0a0e15;border:1px solid var(--line);font-size:14px}
+.rw-edit li span{min-width:0;overflow-wrap:anywhere}
+.inline-form{display:flex;gap:8px}
+.inline-form .field{min-height:44px;font-size:15px}
+
+.foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:4px 4px 0;font-size:13px;color:var(--muted)}
+.save-state::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#5d6980;margin-right:8px}
+.save-state[data-k="cloud"]::before,.save-state[data-k="local"]::before{background:var(--blue-hi);box-shadow:0 0 8px var(--blue-hi)}
+.save-state[data-k="error"]{color:#ff9db0}
+.save-state[data-k="error"]::before{background:#ff6b87}
+
+/* toast + efek */
+#toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:30;display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);pointer-events:none}
+.toast{
+  padding:11px 18px;border-radius:999px;background:#0e1420;border:1px solid rgba(91,148,255,.5);color:#fff;font-weight:600;font-size:14px;text-align:center;
+  box-shadow:0 10px 30px rgba(0,0,0,.5);animation:toast-in .35s cubic-bezier(.2,.9,.3,1.2);transition:opacity .3s,transform .3s;
+}
+.toast--up{background:linear-gradient(180deg,#3a82ff,#1750f0);border-color:transparent;box-shadow:var(--glow)}
+.toast.out{opacity:0;transform:translateY(8px)}
+@keyframes toast-in{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+.spark{position:fixed;z-index:40;width:8px;height:8px;border-radius:50%;pointer-events:none}
+.float-exp{position:fixed;z-index:41;pointer-events:none;font-family:var(--f-display);font-stretch:125%;font-weight:900;font-size:26px;color:#fff;text-shadow:0 0 18px var(--blue),0 2px 0 rgba(0,0,0,.4);transform:translate(-50%,-50%)}
+
+@media (max-width:900px){
+  .cards{grid-template-columns:1fr}
+  .tile{min-height:0}
+  .board{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .scr-arrow,.scr-cube{display:none}
+  .scr-smile{right:-6px;bottom:-26px;width:52px}
+  .hint{flex-direction:column;align-items:flex-start}
+  .levelbar{flex-wrap:wrap;gap:10px 14px}
+  .track{order:3;flex-basis:100%}
+  .lv-txt{margin-left:auto}
+  .diffs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .q{grid-template-columns:auto minmax(0,1fr)}
+  .q-acts{grid-column:1/-1;justify-content:flex-end;margin-top:-4px}
+  .pill{padding:10px 14px}
+  .brand span{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+
+<div class="loading-chip" role="status">Memuat data quest…</div>
+<div id="toasts" aria-live="polite"></div>
+
+<div class="shell">
+  <section class="frame" aria-label="Ringkasan hari ini">
+    <header class="top">
+      <div class="brand">
+        <div class="avatar" aria-hidden="true">Q</div>
+        <div><b>Quester</b><span>Catatan quest harianmu</span></div>
+      </div>
+      <div class="pill" id="streak-pill"><i data-lucide="flame"></i><span id="streak-txt">Mulai streak hari ini</span></div>
+    </header>
+
+    <div class="hero">
+      <div class="title-wrap">
+        <svg class="scr scr-arrow" viewBox="0 0 150 60" aria-hidden="true"><path pathLength="1" d="M6 44c28-4 70-6 124-4"/><path pathLength="1" d="M8 28c30-3 62-4 118-2"/><path pathLength="1" d="M104 8l30 18-26 22"/></svg>
+        <svg class="scr scr-cube" viewBox="0 0 90 80" aria-hidden="true"><path pathLength="1" d="M30 10h44v40H30z"/><path pathLength="1" d="M12 28h44v40H12z"/><path pathLength="1" d="M30 10L12 28M74 10L56 28M74 50L56 68"/></svg>
+        <h1 class="disp"><span>Quest</span><span>hari ini</span></h1>
+        <svg class="scr scr-wave" viewBox="0 0 260 24" aria-hidden="true"><path pathLength="1" d="M4 14c18-10 34 8 52-2s34 8 52-2 34 8 52-2 34 8 52-2 34 8 40 0"/></svg>
+        <svg class="scr scr-smile" id="smile" viewBox="0 0 130 120" aria-hidden="true"><path pathLength="1" class="eye" d="M44 14c-4 16-5 32-3 44"/><path pathLength="1" class="eye" d="M74 10c-2 16-1 33 3 47"/><path pathLength="1" class="mouth" d="M10 70c4 30 36 46 72 36 22-6 34-22 42-42"/></svg>
+      </div>
+      <p><span class="hero-pill" id="hero-pill">tulis quest pertamamu</span></p>
+    </div>
+
+    <div class="hint">
+      <p>Tulis quest, selesaikan satu per satu, kumpulkan EXP sampai target hari ini terpenuhi.</p>
+      <button class="circle-link" type="button" data-act="go-add"><span>Tulis quest</span><span class="dot"><i data-lucide="arrow-down-right"></i></span></button>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Papan status">
+    <div class="panel-top"><div class="datepill" id="datepill"></div></div>
+
+    <div class="cards">
+      <article class="card card--dark" id="card-active">
+        <div class="card-head"><h3 class="ct disp">Quest<br>aktif</h3><span class="round"><i data-lucide="swords"></i></span></div>
+        <div class="tile" id="active-body"></div>
+      </article>
+
+      <article class="card card--light" id="card-target">
+        <div class="card-head"><h3 class="ct disp">Target<br>hari ini</h3><span class="round"><i data-lucide="target"></i></span></div>
+        <div class="tile">
+          <div class="ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-bg" cx="60" cy="60" r="52"/><circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="52"/></svg>
+            <div class="ring-num"><b id="t-now">0</b><span>dari <span id="t-goal">100</span> EXP</span></div>
+          </div>
+          <div class="t-row">
+            <span class="t-note" id="t-note">Sisa 100 EXP</span>
+            <div class="stepper" role="group" aria-label="Atur target EXP harian">
+              <button type="button" data-act="target-dec" aria-label="Kurangi target 10 EXP"><i data-lucide="minus"></i></button>
+              <output id="t-val" aria-live="polite">100</output>
+              <button type="button" data-act="target-inc" aria-label="Tambah target 10 EXP"><i data-lucide="plus"></i></button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card card--dark" id="card-reward">
+        <div class="card-head"><h3 class="ct disp">Reward</h3><span class="round"><i data-lucide="gift"></i></span></div>
+        <div class="tile" id="reward-body"></div>
+      </article>
+    </div>
+
+    <div class="levelbar" aria-label="Level">
+      <div class="lv-badge"><span class="lv-num" id="lv-num">1</span><div><small>Level</small><b id="lv-title">Pemula</b></div></div>
+      <div class="track" role="progressbar" aria-label="EXP menuju level berikutnya" aria-valuemin="0" aria-valuemax="100" id="lv-track"><i id="lv-fill"></i></div>
+      <div class="lv-txt" id="lv-txt"></div>
+    </div>
+
+    <div class="crop disp" aria-hidden="true"><span>Quester</span></div>
+  </section>
+
+  <main class="board" id="board">
+    <div class="col">
+      <section class="box" aria-labelledby="h-add">
+        <div class="box-head"><h2 class="disp" id="h-add">Tulis quest baru</h2></div>
+        <form id="form-add" autocomplete="off" novalidate>
+          <label class="muted" for="quest-input" style="font-size:12.5px;display:block;margin-bottom:8px">Apa yang mau kamu selesaikan?</label>
+          <input class="field" id="quest-input" name="title" type="text" maxlength="120" placeholder="Contoh: Kirim laporan mingguan ke atasan" aria-describedby="add-err">
+          <div class="field-err" id="add-err" role="alert"></div>
+          <fieldset class="diffs">
+            <legend>Tingkat kesulitan menentukan EXP</legend>
+            <label class="diff"><input type="radio" name="diff" value="easy"><span class="diff-box"><b>Mudah</b><em>+10 EXP</em></span></label>
+            <label class="diff"><input type="radio" name="diff" value="mid" checked><span class="diff-box"><b>Sedang</b><em>+25 EXP</em></span></label>
+            <label class="diff"><input type="radio" name="diff" value="hard"><span class="diff-box"><b>Sulit</b><em>+50 EXP</em></span></label>
+            <label class="diff"><input type="radio" name="diff" value="boss"><span class="diff-box"><b>Boss</b><em>+100 EXP</em></span></label>
+          </fieldset>
+          <div class="add-foot">
+            <button class="btn btn--primary" type="submit"><i data-lucide="plus"></i>Tambah quest</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="box" aria-labelledby="h-open">
+        <div class="box-head">
+          <h2 class="disp" id="h-open">Belum selesai<span class="count" id="open-count"></span></h2>
+        </div>
+        <div class="seg" id="pick-seg" role="group" aria-label="Cara memilih quest berikutnya" style="margin-bottom:14px">
+          <span class="seg-l">Setelah selesai, lanjut ke:</span>
+          <button type="button" data-act="pick" data-mode="order">Urutan</button>
+          <button type="button" data-act="pick" data-mode="hard">Terberat</button>
+          <button type="button" data-act="pick" data-mode="easy">Teringan</button>
+          <button type="button" data-act="pick" data-mode="random">Acak</button>
+        </div>
+        <div class="note-row" id="ex-note" hidden>
+          <span>Quest bertanda Contoh ada untuk mencoba. Selesaikan satu dan lihat EXP-nya naik.</span>
+          <button class="linkbtn" type="button" data-act="clear-ex">Hapus semua contoh</button>
+        </div>
+        <ul class="qlist" id="list-open" aria-label="Quest belum selesai"></ul>
+        <div class="done-block">
+          <h3 class="disp">Selesai hari ini<span class="count" id="done-count"></span></h3>
+          <ul class="qlist" id="list-done" aria-label="Quest selesai hari ini"></ul>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="box" aria-labelledby="h-week">
+        <div class="box-head"><h2 class="disp" id="h-week">7 hari terakhir</h2></div>
+        <div class="week" id="week"></div>
+        <div class="legend"><span><i></i>garis putus = target hari itu</span></div>
+        <div class="stats">
+          <div class="stat"><b id="st-done">0</b><span>quest selesai</span></div>
+          <div class="stat"><b id="st-best">0</b><span>rekor hari beruntun</span></div>
+        </div>
+      </section>
+
+      <section class="box" aria-labelledby="h-rw">
+        <div class="box-head"><h2 class="disp" id="h-rw">Daftar reward</h2></div>
+        <ul class="rw-edit" id="rw-edit" aria-label="Reward yang bisa diklaim"></ul>
+        <form class="inline-form" id="form-rw" autocomplete="off" novalidate>
+          <label class="sr" for="rw-input" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Reward baru</label>
+          <input class="field" id="rw-input" type="text" maxlength="60" placeholder="Reward baru, misal: jajan favorit">
+          <button class="btn btn--primary btn--sm" type="submit" aria-label="Tambah reward"><i data-lucide="plus"></i>Tambah</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span class="save-state" id="save-state" data-k="">Memuat…</span>
+    <button class="linkbtn" type="button" data-act="reset" id="btn-reset">Reset semua data</button>
+  </footer>
+</div>
+
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script>
+(() => {
+  'use strict';
+  const DIFF = {
+    easy:{label:'Mudah', exp:10},
+    mid:{label:'Sedang', exp:25},
+    hard:{label:'Sulit', exp:50},
+    boss:{label:'Boss', exp:100}
+  };
+  const TITLES = ['Pemula','Petualang','Pejuang','Ksatria','Penakluk','Pahlawan','Legenda','Mitos'];
+  const MODES = ['order','hard','easy','random'];
+  const LS_KEY = 'quester.v1';
+  const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const RING_C = 2 * Math.PI * 52;
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+  const dstr = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const today = () => dstr();
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+
+  /* ---------- state ---------- */
+  function defaults() {
+    return {
+      v: 1,
+      quests: [
+        {id: uid(), title: 'Balas 3 email yang tertunda', diff: 'easy', exp: 10, done: false, doneOn: null, ex: true},
+        {id: uid(), title: 'Kerjakan bagian tersulit dari tugas utama', diff: 'hard', exp: 50, done: false, doneOn: null, ex: true},
+        {id: uid(), title: 'Rapikan meja dan folder kerja', diff: 'mid', exp: 25, done: false, doneOn: null, ex: true}
+      ],
+      totalExp: 0, target: 100, days: {},
+      rewards: [
+        {id: uid(), text: 'Istirahat 15 menit tanpa rasa bersalah'},
+        {id: uid(), text: 'Minuman favorit'},
+        {id: uid(), text: 'Nonton 1 episode'},
+        {id: uid(), text: 'Main game 30 menit'}
+      ],
+      claims: {}, activeId: null, pick: 'order', questsDone: 0, best: 0
+    };
+  }
+  function normalize(raw) {
+    const d = defaults();
+    if (!raw || typeof raw !== 'object') return d;
+    const s = Object.assign({}, d, raw);
+    s.quests = Array.isArray(raw.quests) ? raw.quests.filter(q => q && q.id && q.title && DIFF[q.diff]).map(q => Object.assign({done: false, doneOn: null}, q, {exp: DIFF[q.diff].exp})) : d.quests;
+    s.rewards = Array.isArray(raw.rewards) ? raw.rewards.filter(r => r && r.id && r.text) : d.rewards;
+    s.days = raw.days && typeof raw.days === 'object' ? raw.days : {};
+    s.claims = raw.claims && typeof raw.claims === 'object' ? raw.claims : {};
+    s.totalExp = Math.max(0, +raw.totalExp || 0);
+    s.target = Math.min(1000, Math.max(10, +raw.target || 100));
+    s.questsDone = Math.max(0, +raw.questsDone || 0);
+    s.best = Math.max(0, +raw.best || 0);
+    s.pick = MODES.includes(raw.pick) ? raw.pick : 'order';
+    prune(s);
+    return s;
+  }
+  function prune(s) {
+    const t = today();
+    s.quests = s.quests.filter(q => !q.done || q.doneOn === t);
+    const keys = Object.keys(s.days).sort();
+    while (keys.length > 60) delete s.days[keys.shift()];
+  }
+  let state = defaults();
+  let leadLabel = 'Kerjakan sekarang';
+  let lastDay = today();
+
+  /* ---------- turunan ---------- */
+  const openQuests = () => state.quests.filter(q => !q.done);
+  const dayExp = (k = today()) => (state.days[k] && state.days[k].exp) || 0;
+  function levelInfo(total) {
+    let lvl = 1, rem = total, need = 100;
+    while (rem >= need) { rem -= need; lvl++; need = 100 + (lvl - 1) * 50; }
+    return {lvl, into: rem, need};
+  }
+  function streakNow() {
+    const met = k => { const e = state.days[k]; return !!e && e.exp > 0 && e.exp >= e.target; };
+    const cur = new Date();
+    if (!met(dstr(cur))) cur.setDate(cur.getDate() - 1);
+    let n = 0;
+    while (met(dstr(cur))) { n++; cur.setDate(cur.getDate() - 1); }
+    return n;
+  }
+  function pickNext(mode, excludeId) {
+    let c = openQuests();
+    const alt = c.filter(q => q.id !== excludeId);
+    if (alt.length) c = alt;
+    if (!c.length) return null;
+    if (mode === 'hard') c = [...c].sort((a, b) => b.exp - a.exp);
+    else if (mode === 'easy') c = [...c].sort((a, b) => a.exp - b.exp);
+    else if (mode === 'random') return c[Math.floor(Math.random() * c.length)];
+    return c[0];
+  }
+  function ensureActive() {
+    const open = openQuests();
+    if (!open.length) { state.activeId = null; return; }
+    if (!open.some(q => q.id === state.activeId)) state.activeId = pickNext(state.pick, null).id;
+  }
+  function addExp(delta) {
+    state.totalExp = Math.max(0, state.totalExp + delta);
+    const k = today();
+    const e = state.days[k] || {exp: 0, target: state.target};
+    e.exp = Math.max(0, e.exp + delta);
+    e.target = state.target;
+    state.days[k] = e;
+  }
+
+  /* ---------- efek ---------- */
+  function toast(msg, kind) {
+    const box = $('#toasts');
+    const t = document.createElement('div');
+    t.className = 'toast' + (kind === 'up' ? ' toast--up' : '');
+    t.textContent = msg;
+    box.appendChild(t);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, 3400);
+  }
+  function center(el) {
+    if (!el || !el.getBoundingClientRect) return {x: innerWidth / 2, y: innerHeight / 2};
+    const r = el.getBoundingClientRect();
+    return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+  }
+  function burst(el, n = 16) {
+    if (RM) return;
+    const c = center(el), cols = ['#2a6bff', '#8bbcff', '#ffffff', '#c9e8ff'];
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('span');
+      p.className = 'spark';
+      p.style.left = c.x + 'px'; p.style.top = c.y + 'px';
+      p.style.background = cols[i % cols.length];
+      document.body.appendChild(p);
+      const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 80;
+      const an = p.animate([
+        {transform: 'translate(-50%,-50%) scale(1)', opacity: 1},
+        {transform: 'translate(calc(-50% + ' + Math.cos(a) * d + 'px), calc(-50% + ' + Math.sin(a) * d + 'px)) scale(.2)', opacity: 0}
+      ], {duration: 600 + Math.random() * 300, easing: 'cubic-bezier(.2,.8,.2,1)'});
+      an.onfinish = () => p.remove();
+    }
+  }
+  function floatText(txt, el) {
+    if (RM) return;
+    const c = center(el);
+    const f = document.createElement('div');
+    f.className = 'float-exp';
+    f.textContent = txt;
+    f.style.left = c.x + 'px'; f.style.top = c.y + 'px';
+    document.body.appendChild(f);
+    const an = f.animate([
+      {transform: 'translate(-50%,-50%) scale(.6)', opacity: 0},
+      {transform: 'translate(-50%,-90%) scale(1.15)', opacity: 1, offset: .25},
+      {transform: 'translate(-50%,-260%) scale(1)', opacity: 0}
+    ], {duration: 1100, easing: 'ease-out'});
+    an.onfinish = () => f.remove();
+  }
+  function flash(el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+
+  /* ---------- render ---------- */
+  function qRow(q) {
+    const act = state.activeId === q.id && !q.done;
+    const chips = '<span class="chip chip--' + q.diff + '">' + DIFF[q.diff].label + ' · +' + q.exp + ' EXP</span>' +
+      (q.ex ? '<span class="chip chip--ex">Contoh</span>' : '') +
+      (act ? '<span class="chip chip--now">Sedang dikerjakan</span>' : '');
+    let acts = '';
+    if (!q.done) {
+      const open = openQuests();
+      const first = open.length && open[0].id === q.id;
+      acts = '<div class="q-acts">' +
+        (act ? '' : '<button class="ib" type="button" data-act="focus" aria-label="Kerjakan sekarang: ' + esc(q.title) + '"><i data-lucide="play"></i></button>') +
+        '<button class="ib" type="button" data-act="up" aria-label="Naikkan prioritas: ' + esc(q.title) + '"' + (first ? ' disabled' : '') + '><i data-lucide="arrow-up"></i></button>' +
+        '<button class="ib" type="button" data-act="del" aria-label="Hapus quest: ' + esc(q.title) + '"><i data-lucide="trash-2"></i></button>' +
+        '</div>';
+    }
+    return '<li class="q' + (q.done ? ' is-done' : '') + (act ? ' is-active' : '') + '" data-id="' + q.id + '">' +
+      '<button class="check" type="button" data-act="toggle" aria-pressed="' + q.done + '" aria-label="' + (q.done ? 'Batalkan selesai' : 'Tandai selesai') + ': ' + esc(q.title) + '"><i data-lucide="check"></i></button>' +
+      '<div class="q-main"><p class="q-title">' + esc(q.title) + '</p><div class="q-meta">' + chips + '</div></div>' + acts + '</li>';
+  }
+  function renderHeader() {
+    const n = streakNow();
+    $('#streak-txt').textContent = n > 0 ? n + ' hari beruntun' : 'Mulai streak hari ini';
+    $('#datepill').textContent = new Date().toLocaleDateString('id-ID', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+  }
+  function renderHero() {
+    const now = dayExp(), goal = state.target, claimed = state.claims[today()];
+    let t;
+    if (claimed) t = 'reward hari ini sudah diklaim';
+    else if (now >= goal) t = 'target tercapai, klaim rewardmu';
+    else if (!openQuests().length && now === 0) t = 'tulis quest pertamamu';
+    else t = 'sisa ' + (goal - now) + ' EXP menuju reward';
+    $('#hero-pill').textContent = t;
+  }
+  function renderActive() {
+    const el = $('#active-body');
+    const q = state.quests.find(x => x.id === state.activeId && !x.done);
+    if (!q) {
+      const allDone = state.quests.some(x => x.done);
+      el.innerHTML = '<div><p class="focus-title">' + (allDone ? 'Semua quest sudah beres.' : 'Belum ada quest.') + '</p>' +
+        '<p class="muted" style="margin-top:8px;font-size:14px">' + (allDone ? 'Tambah quest baru kalau masih ada tenaga.' : 'Tulis quest pertamamu di bawah, lalu mulai dari sini.') + '</p></div>' +
+        '<div class="btn-row"><button class="btn btn--primary" type="button" data-act="go-add"><i data-lucide="plus"></i>Tulis quest</button></div>';
+      return;
+    }
+    el.innerHTML = '<div><span class="eyebrow">' + esc(leadLabel) + '</span><p class="focus-title">' + esc(q.title) + '</p></div>' +
+      '<div class="focus-foot"><div><span class="chip chip--' + q.diff + '">' + DIFF[q.diff].label + ' · +' + q.exp + ' EXP</span></div>' +
+      '<div class="btn-row">' +
+      '<button class="btn btn--primary" type="button" data-act="done-active"><i data-lucide="check"></i>Selesai</button>' +
+      '<button class="btn btn--ghost" type="button" data-act="reroll"><i data-lucide="dices"></i>Acak lain</button>' +
+      '</div></div>';
+  }
+  function renderTarget() {
+    const now = dayExp(), goal = state.target, pct = Math.min(now / goal, 1);
+    const fg = $('#ring-fg');
+    fg.style.strokeDashoffset = String(RING_C * (1 - pct));
+    fg.style.opacity = pct > 0 ? '1' : '0';
+    $('#t-now').textContent = now;
+    $('#t-goal').textContent = goal;
+    $('#t-val').textContent = goal;
+    $('#t-note').textContent = now >= goal ? 'Target tercapai' : 'Sisa ' + (goal - now) + ' EXP';
+    $('#card-target').classList.toggle('met', now >= goal);
+    $('#smile').classList.toggle('happy', now >= goal);
+  }
+  function renderReward() {
+    const el = $('#reward-body');
+    const met = dayExp() >= state.target, claimed = state.claims[today()], rw = state.rewards;
+    const shown = rw.slice(0, 5);
+    const more = rw.length > shown.length ? '<p class="rw-more">Masih ada ' + (rw.length - shown.length) + ' reward lain. Pakai Acak reward untuk memasukkannya.</p>' : '';
+    if (claimed) {
+      el.innerHTML = '<div><span class="eyebrow"><i data-lucide="check"></i>Reward hari ini</span><p class="focus-title">' + esc(claimed) + '</p></div>' +
+        '<p class="muted" style="font-size:14px">Sudah diklaim. Reward baru terbuka lagi besok kalau targetmu tercapai.</p>';
+    } else if (met) {
+      el.innerHTML = '<div><span class="eyebrow eyebrow--hot"><i data-lucide="lock-open"></i>Terbuka</span><p class="focus-title">Pilih reward-mu</p></div>' +
+        (rw.length
+          ? '<div class="rw-list">' + shown.map(r => '<button class="rw-btn" type="button" data-act="claim" data-rid="' + r.id + '"><i data-lucide="gift"></i><span>' + esc(r.text) + '</span></button>').join('') + '</div>' + more +
+            '<div class="btn-row"><button class="btn btn--ghost btn--sm" type="button" data-act="claim-random"><i data-lucide="dices"></i>Acak reward</button></div>'
+          : '<p class="muted" style="font-size:14px">Belum ada reward. Tambahkan dulu di Daftar reward.</p>');
+    } else {
+      el.innerHTML = '<div><span class="eyebrow"><i data-lucide="lock"></i>Terkunci</span><p class="focus-title">Capai target untuk membukanya</p></div>' +
+        (rw.length ? '<ul class="rw-peek">' + shown.map(r => '<li><i data-lucide="lock"></i><span>' + esc(r.text) + '</span></li>').join('') + '</ul>' : '<p class="muted" style="font-size:14px">Belum ada reward. Tambahkan di Daftar reward.</p>');
+    }
+  }
+  function renderLevel() {
+    const L = levelInfo(state.totalExp), pct = L.into / L.need * 100;
+    $('#lv-num').textContent = L.lvl;
+    $('#lv-title').textContent = TITLES[Math.min(Math.floor((L.lvl - 1) / 2), TITLES.length - 1)];
+    $('#lv-fill').style.width = pct + '%';
+    $('#lv-track').setAttribute('aria-valuenow', Math.round(pct));
+    $('#lv-txt').innerHTML = '<b>' + L.into + '</b> / ' + L.need + ' EXP ke Lv ' + (L.lvl + 1);
+  }
+  function renderBoard() {
+    const open = openQuests(), t = today();
+    const done = state.quests.filter(q => q.done && q.doneOn === t);
+    $('#open-count').textContent = open.length ? '(' + open.length + ')' : '';
+    $('#done-count').textContent = done.length ? '(' + done.length + ')' : '';
+    $('#list-open').innerHTML = open.length ? open.map(qRow).join('') : '<li class="empty">Tidak ada quest yang menunggu. Tulis satu di atas.</li>';
+    $('#list-done').innerHTML = done.length ? done.map(qRow).join('') : '<li class="empty">Belum ada yang selesai hari ini.</li>';
+    $('#ex-note').hidden = !state.quests.some(q => q.ex);
+  }
+  function renderPick() {
+    document.querySelectorAll('#pick-seg [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === state.pick)));
+  }
+  function renderWeek() {
+    const rows = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const k = dstr(d), e = state.days[k] || {exp: 0, target: state.target};
+      rows.push({k, d, exp: e.exp, target: e.target || state.target, isToday: k === today()});
+    }
+    const maxV = Math.max(1, ...rows.map(r => Math.max(r.exp, r.target)));
+    $('#week').innerHTML = rows.map(r => {
+      const met = r.exp > 0 && r.exp >= r.target;
+      const long = r.d.toLocaleDateString('id-ID', {weekday: 'long'});
+      return '<div class="wk' + (met ? ' is-met' : '') + (r.isToday ? ' is-today' : '') + '">' +
+        '<span class="wk-n">' + r.exp + '</span>' +
+        '<div class="wk-bar" role="img" aria-label="' + esc(long) + ': ' + r.exp + ' dari target ' + r.target + ' EXP"><i class="wk-fill" style="height:' + Math.round(r.exp / maxV * 100) + '%"></i><i class="wk-goal" style="bottom:' + Math.round(r.target / maxV * 100) + '%"></i></div>' +
+        '<span class="wk-d">' + esc(r.d.toLocaleDateString('id-ID', {weekday: 'short'})) + '</span></div>';
+    }).join('');
+    $('#st-done').textContent = state.questsDone;
+    $('#st-best').textContent = state.best;
+  }
+  function renderRewardsMgr() {
+    $('#rw-edit').innerHTML = state.rewards.length
+      ? state.rewards.map(r => '<li data-rid="' + r.id + '"><span>' + esc(r.text) + '</span><button class="ib" type="button" data-act="rw-del" aria-label="Hapus reward: ' + esc(r.text) + '"><i data-lucide="trash-2"></i></button></li>').join('')
+      : '<li class="empty" style="display:block">Belum ada reward.</li>';
+  }
+  function render() {
+    ensureActive();
+    renderHeader(); renderHero(); renderActive(); renderTarget(); renderReward(); renderLevel();
+    renderBoard(); renderPick(); renderWeek(); renderRewardsMgr();
+    if (window.lucide && lucide.createIcons) lucide.createIcons();
+  }
+
+  /* ---------- simpan ---------- */
+  let ref = null, ready = false, saveT = null, saving = false, dirty = false;
+  function setStatus(k) {
+    const map = {saving: 'Menyimpan…', cloud: 'Tersimpan di akunmu', local: 'Tersimpan di browser ini', error: 'Gagal menyimpan, coba lagi sebentar'};
+    const el = $('#save-state');
+    el.textContent = map[k] || '';
+    el.dataset.k = k;
+  }
+  function save() {
+    if (!ready) return;
+    clearTimeout(saveT);
+    saveT = setTimeout(flush, 350);
+    setStatus('saving');
+  }
+  async function flush() {
+    if (saving) { dirty = true; return; }
+    saving = true; dirty = false;
+    const snap = JSON.parse(JSON.stringify(state));
+    try { localStorage.setItem(LS_KEY, JSON.stringify(snap)); } catch (e) {}
+    let kind = 'local';
+    if (ref) {
+      try { await ref.set(snap); kind = 'cloud'; }
+      catch (e) { kind = 'error'; toast('Data belum tersimpan ke akun. Perubahan tetap ada di browser ini.'); }
+    }
+    saving = false;
+    if (dirty) { flush(); return; }
+    setStatus(kind);
+  }
+  async function connect() {
+    const c = window.claude;
+    if (!c || !c.use) return null;
+    const user = await c.use('user');
+    const id = user ? await user.id() : null;
+    if (!id) return null;
+    const db = await c.use('db');
+    if (!db) return null;
+    const r = db.doc('data/users/' + id + '/state');
+    let snap = await r.get();
+    if (!snap.exists && snap.metadata && snap.metadata.fromCache) {
+      await new Promise(res => setTimeout(res, 1500));
+      snap = await r.get();
+    }
+    if (snap.exists) return {ref: r, data: snap.data()};
+    if (snap.metadata && snap.metadata.fromCache) return null;
+    return {ref: r, data: null};
+  }
+
+  /* ---------- aksi ---------- */
+  function gain(amount, src) {
+    const beforeL = levelInfo(state.totalExp).lvl, beforeMet = dayExp() >= state.target;
+    addExp(amount);
+    const afterL = levelInfo(state.totalExp).lvl, afterMet = dayExp() >= state.target;
+    floatText('+' + amount, src);
+    burst(src, 12);
+    if (afterL > beforeL) toast('Naik level. Sekarang Lv ' + afterL, 'up');
+    if (!beforeMet && afterMet) {
+      toast('Target hari ini tercapai. Reward terbuka!', 'up');
+      setTimeout(() => burst($('#card-reward'), 30), 250);
+    }
+  }
+  function completeQuest(id, src) {
+    const q = state.quests.find(x => x.id === id);
+    if (!q || q.done) return;
+    q.done = true; q.doneOn = today(); state.questsDone++;
+    const wasActive = state.activeId === id;
+    gain(q.exp, src);
+    state.best = Math.max(state.best, streakNow());
+    if (wasActive) {
+      const nxt = pickNext(state.pick, id);
+      state.activeId = nxt && nxt.id !== id ? nxt.id : null;
+      leadLabel = 'Lanjut ke';
+    }
+    if (!openQuests().length) toast('Semua quest beres. Kerja bagus!');
+    else toast('Quest selesai. +' + q.exp + ' EXP');
+    save(); render();
+    if (wasActive) flash($('#active-body'));
+  }
+  function undoQuest(id) {
+    const q = state.quests.find(x => x.id === id);
+    if (!q || !q.done || q.doneOn !== today()) return;
+    q.done = false; q.doneOn = null;
+    state.questsDone = Math.max(0, state.questsDone - 1);
+    addExp(-q.exp);
+    save(); render();
+  }
+  function claim(rid, src) {
+    if (state.claims[today()] || dayExp() < state.target || !state.rewards.length) return;
+    const r = rid ? state.rewards.find(x => x.id === rid) : state.rewards[Math.floor(Math.random() * state.rewards.length)];
+    if (!r) return;
+    state.claims[today()] = r.text;
+    burst(src, 28);
+    toast('Reward diklaim: ' + r.text, 'up');
+    save(); render();
+  }
+  function setTarget(delta) {
+    state.target = Math.min(1000, Math.max(10, state.target + delta));
+    const e = state.days[today()];
+    if (e) e.target = state.target;
+    save(); render();
+  }
+  function goAdd() {
+    const i = $('#quest-input');
+    i.scrollIntoView({block: 'center', behavior: RM ? 'auto' : 'smooth'});
+    setTimeout(() => i.focus({preventScroll: true}), RM ? 0 : 350);
+  }
+  let resetArmed = null;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const act = b.dataset.act, li = b.closest('[data-id]'), id = li && li.dataset.id;
+    if (act !== 'reset' && resetArmed) { clearTimeout(resetArmed); resetArmed = null; $('#btn-reset').textContent = 'Reset semua data'; }
+    switch (act) {
+      case 'go-add': goAdd(); break;
+      case 'toggle': {
+        const q = state.quests.find(x => x.id === id);
+        if (q) (q.done ? undoQuest(id) : completeQuest(id, b));
+        break;
+      }
+      case 'done-active': if (state.activeId) completeQuest(state.activeId, b); break;
+      case 'reroll': {
+        if (openQuests().length < 2) { toast('Cuma ada satu quest yang menunggu'); break; }
+        const nxt = pickNext('random', state.activeId);
+        state.activeId = nxt.id; leadLabel = 'Kerjakan sekarang';
+        save(); render(); flash($('#active-body'));
+        break;
+      }
+      case 'focus':
+        state.activeId = id; leadLabel = 'Kerjakan sekarang';
+        save(); render(); flash($('#active-body'));
+        $('#card-active').scrollIntoView({block: 'nearest', behavior: RM ? 'auto' : 'smooth'});
+        break;
+      case 'up': {
+        const i = state.quests.findIndex(x => x.id === id);
+        let j = i - 1;
+        while (j >= 0 && state.quests[j].done) j--;
+        if (i > 0 && j >= 0) { const t = state.quests[i]; state.quests[i] = state.quests[j]; state.quests[j] = t; save(); render(); }
+        break;
+      }
+      case 'del':
+        state.quests = state.quests.filter(x => x.id !== id);
+        save(); render();
+        break;
+      case 'pick': state.pick = b.dataset.mode; save(); render(); break;
+      case 'target-dec': setTarget(-10); break;
+      case 'target-inc': setTarget(10); break;
+      case 'claim': claim(b.dataset.rid, b); break;
+      case 'claim-random': claim(null, b); break;
+      case 'rw-del': {
+        const rid = b.closest('[data-rid]').dataset.rid;
+        state.rewards = state.rewards.filter(r => r.id !== rid);
+        save(); render();
+        break;
+      }
+      case 'clear-ex':
+        state.quests = state.quests.filter(q => !q.ex);
+        save(); render();
+        break;
+      case 'reset':
+        if (!resetArmed) {
+          b.textContent = 'Yakin? Klik sekali lagi untuk menghapus semuanya';
+          resetArmed = setTimeout(() => { resetArmed = null; b.textContent = 'Reset semua data'; }, 4500);
+        } else {
+          clearTimeout(resetArmed); resetArmed = null; b.textContent = 'Reset semua data';
+          state = defaults(); leadLabel = 'Kerjakan sekarang';
+          save(); render(); toast('Data direset');
+        }
+        break;
+    }
+  });
+
+  $('#form-add').addEventListener('submit', e => {
+    e.preventDefault();
+    const input = $('#quest-input'), title = input.value.trim().replace(/\s+/g, ' ');
+    const err = $('#add-err');
+    if (!title) { err.textContent = 'Tulis dulu nama quest-nya.'; input.focus(); return; }
+    err.textContent = '';
+    const diff = (new FormData(e.target).get('diff')) || 'mid';
+    state.quests.push({id: uid(), title, diff, exp: DIFF[diff].exp, done: false, doneOn: null, ex: false});
+    input.value = '';
+    toast('Quest ditambahkan');
+    save(); render();
+    input.focus({preventScroll: true});
+  });
+  $('#quest-input').addEventListener('input', () => { $('#add-err').textContent = ''; });
+  $('#form-rw').addEventListener('submit', e => {
+    e.preventDefault();
+    const i = $('#rw-input'), text = i.value.trim().replace(/\s+/g, ' ');
+    if (!text) { i.focus(); return; }
+    state.rewards.push({id: uid(), text});
+    i.value = '';
+    save(); render();
+    i.focus({preventScroll: true});
+  });
+
+  /* pergantian hari saat halaman terbuka */
+  function dayCheck() {
+    if (dstr() === lastDay) return;
+    lastDay = dstr();
+    prune(state);
+    if (ready) save();
+    render();
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) dayCheck(); });
+  setInterval(dayCheck, 60000);
+
+  /* ---------- mulai ---------- */
+  async function init() {
+    document.body.classList.add('loading');
+    render();
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) {}
+    let cloud = null;
+    try { cloud = await withTimeout(connect(), 9000); } catch (e) { cloud = null; }
+    if (cloud) ref = cloud.ref;
+    state = normalize(cloud && cloud.data ? cloud.data : raw);
+    ready = true;
+    render();
+    setStatus(ref ? 'cloud' : 'local');
+    document.body.classList.remove('loading');
+  }
+  init();
+})();
+</script>
+
+</body></html>
